@@ -83,9 +83,9 @@ and gets HTTP 403 for a refused topic. The real keyring suite also passed.
 Shexli 0.2.1 reports only `EGO-M-004` for `shell-version`; `metadata.json` is
 unchanged by this feature. Look at that finding before the next upload.
 
-Not verified: the entry inside a real GNOME Shell menu. Check clicking into it,
-typing, Enter, Space, Left/Right and Up/Down keys, focus leaving the box, and
-its look in the theme on a desktop.
+The sysadmin session installed `e380a71` on the owner's X11 desktop, and after
+a Shell restart the owner reported the message box working on 2026-12-06. The
+individual key checks in the acceptance table were not reported separately.
 
 ### Badge and icon verification (2026-09-08)
 

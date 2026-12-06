@@ -2,7 +2,7 @@
   "uuid": "ntfy@shukiv.github.io",
   "name": "ntfy for GNOME",
   "url": "https://github.com/shukiv/ntfy.gnome",
-  "description": "Receive ntfy notifications in GNOME Shell from ntfy.sh or your own server.\n\nSubscribe to public and private topics, store access tokens in the desktop keyring, and read each topic's last 20 messages inside its panel menu entry. Includes a panel message-count badge, connection status, automatic reconnection, and a desktop notification switch.\n\nRequires libsecret and a desktop keyring for access tokens. Message lists are kept in memory and clear when the extension stops, including screen locking and logout; messages published meanwhile are fetched afterwards while the server still retains them.",
+  "description": "Receive ntfy notifications in GNOME Shell from ntfy.sh or your own server.\n\nSubscribe to public and private topics, store access tokens in the desktop keyring, and read each topic's last 20 messages inside its panel menu entry. Write a plain-text message to a topic from the same menu entry. Includes a panel message-count badge, connection status, automatic reconnection, a desktop notification switch, and an option to hide the panel icon.\n\nRequires libsecret and a desktop keyring for access tokens. Message lists are kept in memory and clear when the extension stops, including screen locking and logout; messages published meanwhile are fetched afterwards while the server still retains them.",
   "shell-version": [
     "46",
     "47",
@@ -13,5 +13,5 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.ntfy",
   "gettext-domain": "ntfy-gnome",
-  "version-name": "0.4.1"
+  "version-name": "0.5.0"
 }

@@ -4,6 +4,8 @@ A GNOME Shell extension that receives [ntfy](https://ntfy.sh) messages and
 shows native desktop notifications, with a panel menu that lists each
 subscription and its messages. Works with ntfy.sh and self-hosted servers.
 
+Version **0.5.0** lets you write a message to a topic from its panel menu entry
+and adds a Preferences switch to hide the panel icon.
 Version **0.4.1** adds GNOME 51 to the supported Shell versions.
 Version **0.4.0** shows messages inside each subscription and removes the
 shared Recent messages list. Version **0.3.2** fixes subscriptions that stayed **Connected** but stopped
