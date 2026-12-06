@@ -73,6 +73,20 @@ fix passed 47 Node tests and the real GJS/Soup integration test on that
 desktop, including a new fixture that sends one message and then holds the
 socket silent. The previous client failed that fixture, stuck at *connected*.
 
+### Publishing verification (2026-12-06)
+
+The topic message box passes 66 Node tests, including six that drive the real
+entry handler, `publishMessage` and `AuthenticatedTransport`. The real GJS
+1.82.3 / Soup 3.6.5 integration test, with GJS extracted into a temporary
+directory, posts plain UTF-8 text anonymously and with a keyring bearer token,
+and gets HTTP 403 for a refused topic. The real keyring suite also passed.
+Shexli 0.2.1 reports only `EGO-M-004` for `shell-version`; `metadata.json` is
+unchanged by this feature. Look at that finding before the next upload.
+
+Not verified: the entry inside a real GNOME Shell menu. Check clicking into it,
+typing, Enter, Space, Left/Right and Up/Down keys, focus leaving the box, and
+its look in the theme on a desktop.
+
 ### Badge and icon verification (2026-09-08)
 
 The 0.3.1 badge/icon update passes all 43 Node tests, syntax and schema checks,
