@@ -13,13 +13,20 @@
   Also verifies row labels with count and status, the badge total, muted
   reception, the 20-message cap per topic, discarding messages of removed or
   retargeted subscriptions, and accessible count/mute text.
+  Publishing from a topic's message box: trimmed UTF-8 body sent by POST to that
+  topic, the server's keyring token, one request per Enter while sending, text
+  kept with a URL-free reason on HTTP or network failure, blank and over-4,096-
+  byte input refused, a late result after a menu rebuild, and cancellation on
+  disable.
   This checks menu composition, not native St layout or scrolling.
 - `node --test tests/replay.test.js`: saved replay state round-trips, discards
   malformed or oversized input, bounds future checkpoints, and keeps only the
   newest message IDs.
 - `npm run test:integration`: real GJS and Soup 3, using a loopback fixture for
   UTF-8 streaming, duplicate delivery, reconnect, HTTP 403, redirect refusal,
-  and cancellation during a pending read.
+  and cancellation during a pending read. It also publishes plain UTF-8 text
+  anonymously and with a keyring bearer token, and reports a refused publish
+  as HTTP 403.
 - `npm run pack`: validate schema XML and the archive; GNOME compiles the schema
   during installation. The generated schema binary is excluded from the ZIP.
 - `npm run test:preferences`: native GTK/libadwaita controls and GSettings with
@@ -106,6 +113,8 @@ preferences. The metadata's Shell versions are provisional targets.
 | Remove / Undo | Stream stops; Undo restores subscription |
 | Disable one topic | Its stream stops; other topics continue |
 | Publish a unique message | One notification and one history entry |
+| Click **Write a message…**, type, press Enter | Typing goes to the box, the menu stays open, **Sent** appears and the box empties; the message arrives on the topic |
+| Write to a topic whose token is read-only | **Not sent: HTTP 403 …**; text stays in the box |
 | Message card appearance | Normal text brightness, not dimmed; time above, bold title, wrapped body; menu about 28em wide |
 | Expand a subscription once | Its messages visible immediately; no second arrow, no shared Recent messages row |
 | Title absent / Unicode / long text | Useful fallback; literal markup; multiline and unbroken text wrap |

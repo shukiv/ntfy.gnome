@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {replayKey, serializeReplayState} from '../lib/replay.js';
+import {publishMessage} from '../lib/client.js';
+import {AuthenticatedTransport, CredentialError} from '../lib/auth.js';
+import {credentialStatus} from '../lib/credentialMessages.js';
 
 // Exercise the real history renderer without a running Shell. These doubles
 // model menu visibility and actions, not St allocation or visual appearance.
@@ -50,6 +53,25 @@ class Box {
     constructor(params = {}) { Object.assign(this, params); }
     add_child(child) { this.children.push(child); }
 }
+class Entry extends Box {
+    text = '';
+    constructor(params = {}) {
+        super(params);
+        this.clutter_text = {
+            editable: true,
+            handlers: [],
+            connect(signal, handler) { return this.handlers.push({signal, handler}); },
+            disconnect(id) { this.handlers[id - 1] = {signal: null}; },
+        };
+    }
+    // Pressing Enter in the entry.
+    activate() {
+        for (const {signal, handler} of this.clutter_text.handlers) {
+            if (signal === 'activate')
+                handler();
+        }
+    }
+}
 class BaseItem extends Box {
     sensitive = true;
     setSensitive(value) { this.sensitive = value; }
@@ -76,7 +98,8 @@ const source = readFileSync(new URL('../extension.js', import.meta.url), 'utf8')
     .replace('export default class', 'class');
 const Extension = runInNewContext(`${source}\nNtfyExtension;`, {
     Extension: class {}, PopupMenu, _: text => text, replayKey, serializeReplayState,
-    St: {Label, BoxLayout: Box},
+    publishMessage, AuthenticatedTransport, CredentialError, credentialStatus,
+    St: {Label, BoxLayout: Box, Entry},
     Clutter: {Orientation: {VERTICAL: 'vertical'}},
     GLib: {DateTime: {new_from_unix_local: time => ({format: () => `time:${time}`})}},
     Pango: {WrapMode: {WORD_CHAR: 'word-char'}, EllipsizeMode: {NONE: 'none'}},
@@ -107,6 +130,8 @@ function setup(subscriptions = [backups, support]) {
     const written = [];
     extension._settings = {get_boolean: () => false, set_string: (name, value) => written.push([name, value])};
     extension._clients = new Map();
+    extension._credentials = {};
+    extension._sends = new Set();
     extension._replayText = '{}';
     extension._clearItem = new Item('Clear all messages');
     extension._openUrl = url => opened.push(url);
@@ -150,7 +175,7 @@ test('opening a topic exposes its complete message body without another expansio
     assert.equal(body.label.clutter_text.line_wrap, true);
     assert.equal(body.label.clutter_text.line_wrap_mode, 'word-char');
     assert.equal(body.label.clutter_text.ellipsize, 'none');
-    const card = items.find(item => item instanceof BaseItem);
+    const card = items.find(item => item instanceof BaseItem && item.style_class === 'ntfy-message');
     assert.equal(card.reactive, true, 'A non-reactive item is painted insensitive and dims the message');
     assert.equal(card.activate, false);
     assert.equal(card.track_hover, false);
@@ -309,4 +334,122 @@ test('replay checkpoints are saved per topic and only when they change', () => {
     extension._receive(backups, unique());
     assert.equal(written.length, 2, 'Receiving a message saves; a removed or disabled topic is forgotten');
     assert.deepEqual(Object.keys(JSON.parse(written[1][1])), ['https://notify.example.org/jabali-backups']);
+});
+
+// Real publishMessage and AuthenticatedTransport over a recording transport.
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function publishing(responses = []) {
+    const h = setup();
+    const requests = [];
+    h.extension._transport = {
+        open(url, token, options) {
+            const fixture = responses.shift();
+            const request = {url, token, options, cancelled: false, closed: false};
+            request.cancel = () => { request.cancelled = true; };
+            request.response = typeof fixture?.then === 'function' ? fixture
+                : fixture instanceof Error ? Promise.reject(fixture)
+                    : Promise.resolve({status: fixture, close: async () => { request.closed = true; }});
+            requests.push(request);
+            return request;
+        },
+        destroy() {},
+    };
+    const type = (subscription, text) => {
+        h.row(subscription).entry.text = text;
+        h.row(subscription).entry.activate();
+    };
+    return {...h, requests, type};
+}
+
+test('Enter in a topic publishes its trimmed UTF-8 text to that topic and clears the entry', async () => {
+    const {row, requests, type} = publishing([200]);
+    type(backups, '  Disk 90% — שלום  ');
+    assert.equal(row(backups).sendItem.label.text, 'Sending…');
+    assert.equal(row(backups).sendItem.visible, true);
+    assert.equal(row(backups).entry.clutter_text.editable, false);
+    row(backups).entry.activate();
+    await settle();
+    assert.equal(requests.length, 1, 'A second Enter while sending must not publish twice');
+    assert.equal(requests[0].url, `${backups.server}/${backups.topic}`);
+    assert.equal(requests[0].token, null);
+    assert.equal(requests[0].options.method, 'POST');
+    assert.equal(new TextDecoder().decode(requests[0].options.body), 'Disk 90% — שלום');
+    assert.equal(requests[0].closed, true);
+    assert.equal(row(backups).entry.text, '');
+    assert.equal(row(backups).entry.clutter_text.editable, true);
+    assert.equal(row(backups).sendItem.label.text, 'Sent');
+    assert.equal(row(support).sendItem.visible, false);
+});
+
+test('a protected topic publishes with its server token', async () => {
+    const {extension, requests, type} = publishing([200]);
+    const lookups = [];
+    extension._credentials = {[backups.server]: 'credential-1'};
+    extension._secrets = {lookup(origin, id) {
+        lookups.push([origin, id]);
+        return {promise: Promise.resolve('tk_fixture'), cancel() {}};
+    }};
+    type(backups, 'hello');
+    await settle();
+    assert.deepEqual(lookups, [[backups.server, 'credential-1']]);
+    assert.equal(requests[0].token, 'tk_fixture');
+    assert.equal(requests[0].url.includes('tk_fixture'), false);
+});
+
+test('a failed message keeps its text and names the reason without the server URL', async () => {
+    const {row, requests, type} = publishing([403, 500, new Error('Could not connect to notify.example.org')]);
+    type(backups, 'hello');
+    await settle();
+    assert.equal(row(backups).entry.text, 'hello');
+    assert.equal(row(backups).entry.clutter_text.editable, true);
+    assert.equal(row(backups).sendItem.label.text, 'Not sent: HTTP 403 — check Access tokens and topic permissions');
+    row(backups).entry.activate();
+    await settle();
+    assert.equal(row(backups).sendItem.label.text, 'Not sent: HTTP 500 — check server or topic');
+    row(backups).entry.activate();
+    await settle();
+    assert.equal(row(backups).sendItem.label.text, 'Not sent: Network error');
+    assert.equal(requests.length, 3);
+});
+
+test('blank and oversized messages are not sent', async () => {
+    const {row, requests, type} = publishing();
+    type(backups, '  \n ');
+    await settle();
+    assert.equal(row(backups).sendItem.visible, false);
+    const long = 'é'.repeat(2049); // 4098 bytes in UTF-8
+    type(backups, long);
+    await settle();
+    assert.equal(requests.length, 0);
+    assert.equal(row(backups).entry.text, long);
+    assert.equal(row(backups).sendItem.label.text, 'Not sent: Message is too long');
+});
+
+test('a send finishing after the menu was rebuilt leaves the new row alone', async () => {
+    let finish;
+    const {extension, row, type} = publishing([new Promise(resolve => { finish = resolve; })]);
+    type(backups, 'hello');
+    const old = row(backups);
+    extension._clearRows();
+    assert.ok(old.entry.clutter_text.handlers.every(entry => entry.signal === null),
+        'Entry handlers must be disconnected');
+    extension._buildRow(backups);
+    finish({status: 200, close: async () => {}});
+    await settle();
+    assert.equal(extension._sends.size, 0);
+    assert.equal(row(backups).sendItem.visible, false);
+    assert.equal(old.sendItem.label.text, 'Sending…');
+});
+
+test('disabling cancels a message still being sent', async () => {
+    let fail;
+    const {extension, requests, type} = publishing([new Promise((_resolve, reject) => { fail = reject; })]);
+    type(backups, 'hello');
+    for (const name of ['_subscriptionsSection', '_notificationToggle', '_badge', '_icon', '_indicator'])
+        extension[name].destroy = () => {};
+    extension.disable();
+    assert.equal(requests[0].cancelled, true);
+    fail(new Error('Operation was cancelled'));
+    await settle();
+    assert.equal(extension._sends, null);
 });

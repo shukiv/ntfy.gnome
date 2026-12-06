@@ -122,12 +122,30 @@ ntfy). Messages you already saw are not repeated. A new subscription, or one
 that was switched off, starts from the present instead of loading the server's
 cache. The lists are not a persistent inbox.
 
+## Write to a topic
+
+Open a subscription's row, click **Write a message…**, type your text and
+press Enter. The extension publishes it to that topic as plain text, using the
+server's access token from the keyring when one is saved. **Sent** confirms
+that the server accepted it and the box empties. On failure the text stays so
+you can press Enter again, and the reason appears below the box:
+**HTTP 403 — check Access tokens and topic permissions** means the token, or
+anonymous access, may read but not write this topic.
+
+Messages are limited to 4,096 bytes of UTF-8 text, ntfy's default limit. There
+is no title, priority, tag or attachment field. A message you send comes back
+on the subscription like any other: it is counted, listed after you reopen the
+topic, and raises a desktop notification unless notifications are muted.
+Sending works for switched-off subscriptions too.
+
 ## Notifications and connection controls
 
 | Control or status | Meaning |
 | --- | --- |
 | **Desktop notifications** | Turn desktop notification delivery on or off; reception and recent history continue |
-| Subscription arrow | Show server, connection details, and **Open topic** |
+| Subscription arrow | Show server, connection details, **Open topic**, and the message box |
+| **Write a message…** | Type and press Enter to publish to this topic |
+| **Sent** / **Not sent: …** | Result of the last message written from this topic |
 | **Connected** | The subscription stream is open |
 | **Reconnecting (Ns)** | A temporary failure occurred; another attempt is scheduled |
 | **Connected — older messages unavailable** | The server reported a truncated replay; some older messages may be missing |
@@ -161,9 +179,8 @@ curl --fail-with-body -H 'Title: GNOME subscription test' \
 ```
 
 You should see the text inside the topic's row and, if notifications are enabled
-and Do Not Disturb is off, a desktop banner. For private topics, publish through
-your existing authenticated ntfy app or integration with write permission.
-The extension itself only subscribes; it has no publishing form.
+and Do Not Disturb is off, a desktop banner. You can also send from the panel
+menu; see [Write to a topic](#write-to-a-topic).
 
 Attachments, publisher action buttons beyond the HTTP(S) click link, message
 updates/deletions, and persistent history are not implemented. Message titles

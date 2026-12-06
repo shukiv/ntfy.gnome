@@ -40,10 +40,11 @@ unverified.
   messages, with message bodies directly visible inside the topic.
 - ntfy panel logo with a badge counting retained messages; clearing history hides it.
 - Desktop notifications and a mute switch that keeps receiving messages.
+- A message box in each topic's menu that publishes plain text to the topic.
 - Reconnection that never gives up, with backoff, saved replay checkpoints that
   recover messages missed during a lock or restart, and deduplication.
 
-Persistent history, attachments, publishing, and message update/delete events
+Persistent history, attachments, and message update/delete events
 are planned separately. History and replay
 checkpoints reset when the extension is disabled, including screen locking.
 Messages sent while disabled aren't recovered on the next enable, apart from

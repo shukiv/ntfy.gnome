@@ -15,6 +15,7 @@ gjs = os.environ.get('GJS') or shutil.which('gjs')
 if not gjs:
     raise SystemExit('GJS is required. Install gjs and Soup 3, or set GJS to a local executable.')
 requests = []
+published = []
 server_closing = threading.Event()
 
 
@@ -23,6 +24,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *_args):
         pass
+
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', '0'))
+        published.append((self.path, self.headers.get('Authorization'), self.headers.get('Content-Type'),
+                          self.rfile.read(length).decode()))
+        allowed = self.path == '/alerts' or (
+            self.path == '/private' and self.headers.get('Authorization') == 'Bearer tk_private_fixture')
+        self.send_response(200 if allowed else 403)
+        body = b'{"id":"sent","event":"message"}\n' if allowed else b''
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self):
         route = urlsplit(self.path)
@@ -108,7 +121,12 @@ try:
     assert sum(urlsplit(path).path == '/alerts/json' for path in requests) == 2
     assert not any('tk_private_fixture' in path for path in requests)
     assert sum(urlsplit(path).path == '/stalled/json' for path in requests) >= 2
-    print('Real GJS/Soup integration passed: streaming, replay, cancellation, idle watchdog, keyring-backed bearer auth, anonymous isolation, redirect refusal.')
+    assert published == [
+        ('/alerts', None, 'text/plain; charset=utf-8', 'שלום 🌍 café'),
+        ('/private', 'Bearer tk_private_fixture', 'text/plain; charset=utf-8', 'private'),
+        ('/denied', None, 'text/plain; charset=utf-8', 'refused'),
+    ], published
+    print('Real GJS/Soup integration passed: streaming, replay, cancellation, idle watchdog, keyring-backed bearer auth, anonymous isolation, redirect refusal, publishing.')
 finally:
     server_closing.set()
     server.shutdown()

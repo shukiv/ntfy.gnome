@@ -13,10 +13,10 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {parseSubscriptions, safeWebUrl} from './lib/config.js';
-import {SubscriptionClient} from './lib/client.js';
+import {publishMessage, SubscriptionClient} from './lib/client.js';
 import {SoupTransport} from './lib/transport.js';
 import {Timeouts} from './lib/timeouts.js';
-import {AuthenticatedTransport, parseCredentials} from './lib/auth.js';
+import {AuthenticatedTransport, CredentialError, parseCredentials} from './lib/auth.js';
 import {SecretStore} from './lib/secrets.js';
 import {credentialStatus} from './lib/credentialMessages.js';
 import {parseReplayState, replayKey, serializeReplayState} from './lib/replay.js';
@@ -28,6 +28,9 @@ export default class NtfyExtension extends Extension {
         this._timeouts = new Timeouts();
         this._secrets = new SecretStore();
         this._clients = new Map();
+        this._credentials = Object.create(null);
+        // Publish requests still in flight; cancelled on disable.
+        this._sends = new Set();
         this._replayText = this._settings.get_string('replay-state');
         this._replay = parseReplayState(this._replayText, Math.floor(Date.now() / 1000));
         this._statusRows = new Map();
@@ -161,6 +164,7 @@ export default class NtfyExtension extends Extension {
                 _('Invalid subscriptions or token settings — check Preferences'), {reactive: false}));
             return;
         }
+        this._credentials = credentials;
 
         const wanted = new Map(subscriptions.filter(item => item.enabled).map(item => [item.id, item]));
         for (const [id, client] of this._clients) {
@@ -234,6 +238,26 @@ export default class NtfyExtension extends Extension {
         item.menu.addMenuItem(statusItem);
         item.menu.addAction(_('Open topic'), () => this._openUrl(`${subscription.server}/${subscription.topic}`));
         const clearItem = item.menu.addAction(_('Clear messages'), () => this._clearTopic(subscription.id));
+        // Enter publishes the text to this topic. The item never activates, so
+        // clicking into the entry keeps the menu open.
+        const entry = new St.Entry({
+            hint_text: _('Write a message…'),
+            accessible_name: `${_('Send a message to')} ${subscription.topic}`,
+            can_focus: true,
+            x_expand: true,
+        });
+        const entryItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: true, activate: false, hover: false, can_focus: false,
+        });
+        entryItem.track_hover = false;
+        entryItem.add_child(entry);
+        item.menu.addMenuItem(entryItem);
+        const activateId = entry.clutter_text.connect('activate', () => {
+            void this._send(subscription);
+        });
+        const sendItem = new PopupMenu.PopupMenuItem('', {reactive: false});
+        sendItem.visible = false;
+        item.menu.addMenuItem(sendItem);
         item.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const messages = new PopupMenu.PopupMenuSection();
         item.menu.addMenuItem(messages);
@@ -246,14 +270,17 @@ export default class NtfyExtension extends Extension {
         this._subscriptionsSection.addMenuItem(item);
         this._statusRows.set(subscription.id, {
             item, statusItem, clearItem, messages, openId, topic: subscription.topic, statusText: '',
+            entry, activateId, sendItem, sending: false,
         });
         this._syncRow(subscription.id);
         this._renderMessages(subscription.id);
     }
 
     _clearRows() {
-        for (const row of this._statusRows.values())
+        for (const row of this._statusRows.values()) {
             row.item.menu.disconnect(row.openId);
+            row.entry.clutter_text.disconnect(row.activateId);
+        }
         this._statusRows.clear();
         this._subscriptionsSection.removeAll();
     }
@@ -335,6 +362,50 @@ export default class NtfyExtension extends Extension {
         this._source.addNotification(notification);
     }
 
+    async _send(subscription) {
+        const row = this._statusRows.get(subscription.id);
+        const text = row?.entry.text.trim();
+        if (!text || row.sending)
+            return;
+        row.sending = true;
+        row.entry.clutter_text.editable = false;
+        row.sendItem.label.text = _('Sending…');
+        row.sendItem.visible = true;
+        const transport = new AuthenticatedTransport(this._transport, this._secrets, subscription.server,
+            this._credentials[subscription.server] ?? null);
+        const request = publishMessage(transport, subscription, text);
+        this._sends.add(request);
+        let failure = null;
+        try {
+            await request.response;
+        } catch (error) {
+            failure = this._sendError(error);
+        }
+        this._sends?.delete(request);
+        // The menu may have been rebuilt, or the extension disabled, meanwhile.
+        if (this._statusRows?.get(subscription.id) !== row)
+            return;
+        row.sending = false;
+        row.entry.clutter_text.editable = true;
+        // Keep unsent text so the user can retry it.
+        if (!failure)
+            row.entry.text = '';
+        row.sendItem.label.text = failure ? `${_('Not sent')}: ${failure}` : _('Sent');
+    }
+
+    // Never show raw transport errors; they can contain the server URL.
+    _sendError(error) {
+        if (error instanceof CredentialError)
+            return credentialStatus(error.code, _);
+        if (error?.message === 'too-long')
+            return _('Message is too long');
+        if (/^HTTP 40[13]$/.test(error?.message))
+            return `${error.message} — ${_('check Access tokens and topic permissions')}`;
+        if (/^HTTP \d+$/.test(error?.message))
+            return `${error.message} — ${_('check server or topic')}`;
+        return _('Network error');
+    }
+
     _wrappedLabel(text, styleClass) {
         const label = new St.Label({text, style_class: styleClass, x_expand: true});
         label.clutter_text.line_wrap = true;
@@ -409,6 +480,10 @@ export default class NtfyExtension extends Extension {
             client.stop();
         this._clients?.clear();
         this._clients = null;
+        for (const request of this._sends ?? [])
+            request.cancel();
+        this._sends = null;
+        this._credentials = null;
         this._timeouts?.clear();
         this._timeouts = null;
         this._transport?.destroy();

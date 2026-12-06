@@ -1,6 +1,6 @@
 import 'gi://Soup?version=3.0';
 import GLib from 'gi://GLib';
-import {SubscriptionClient} from '../lib/client.js';
+import {publishMessage, SubscriptionClient} from '../lib/client.js';
 import {SoupTransport} from '../lib/transport.js';
 import {Timeouts} from '../lib/timeouts.js';
 import {AuthenticatedTransport} from '../lib/auth.js';
@@ -79,6 +79,15 @@ try {
     const authRedirect = await authenticated.open(`${server}/redirect/json`).response;
     assert(authRedirect.status === 302, 'Authenticated request followed a redirect');
     await authRedirect.close();
+    const publish = (target, topic, text) => publishMessage(target, {server, topic}, text).response;
+    const anonymous = new AuthenticatedTransport(transport, secrets, server);
+    await publish(anonymous, 'alerts', 'שלום 🌍 café');
+    await publish(authenticated, 'private', 'private');
+    let refused = null;
+    await publish(anonymous, 'denied', 'refused').catch(error => {
+        refused = error.message;
+    });
+    assert(refused === 'HTTP 403', `Refused publish reported ${refused}`);
     await secrets.remove(server, credentialId).promise;
 } finally {
     client.stop();

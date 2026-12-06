@@ -32,7 +32,7 @@ test('public subscriptions never access the keyring', async () => {
     let called = false;
     const transport = new AuthenticatedTransport({open(url, accessToken) {
         called = true;
-        assert.equal(accessToken, undefined);
+        assert.equal(accessToken, null);
         return {response: Promise.resolve(url), cancel() {}};
     }}, {lookup() { throw new Error('keyring must not be called'); }}, server);
     assert.equal(await transport.open(`${server}/topic/json`).response, `${server}/topic/json`);
