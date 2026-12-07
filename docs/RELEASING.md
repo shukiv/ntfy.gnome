@@ -11,6 +11,9 @@ server's keyring token when one is saved. It also adds the Preferences switch
 message box on their X11 desktop on 2026-12-06. Local Shexli 0.2.1 reports only
 `EGO-M-004` for `shell-version`; it reports the same on the approved 0.4.1
 source, so it is a limit of that release of the linter.
+0.5.0 was uploaded to extensions.gnome.org on 2026-12-06 from commit `2cee989`
+and is **awaiting review** (review page 79565, listed as "0.5.0 (5)
+Unreviewed"). The site's own Shexli check found no issues.
 
 Version **0.4.1** (approved 2026-11-05) adds `51` to `shell-version`.
 The code is unchanged from 0.4.0. None of the removals in the
@@ -84,12 +87,12 @@ documentation; the upload form is on extensions.gnome.org.
 | Field | Prepared value |
 | --- | --- |
 | Name | ntfy for GNOME |
-| GNOME listing | `https://extensions.gnome.org/extension/10898/ntfy-for-gnome/` — 0.4.1 approved 2026-11-05 (review 77913); 0.4.0 approved 2026-10-31 and still Active; 0.3.2 was never uploaded |
+| GNOME listing | `https://extensions.gnome.org/extension/10898/ntfy-for-gnome/` — 0.5.0 uploaded 2026-12-06 and awaiting review (review 79565); 0.4.1 approved 2026-11-05 (review 77913); 0.4.0 approved 2026-10-31 and still Active; 0.3.2 was never uploaded |
 | UUID | `ntfy@shukiv.github.io` |
-| User-facing version | `0.5.0` in `version-name`, prepared 2026-12-06; `0.4.1` approved 2026-11-05; `0.4.0` approved 2026-10-31; `0.3.1` (2026-09-08) and `0.3.0` (2026-09-07) are marked rejected |
+| User-facing version | `0.5.0` in `version-name`, uploaded 2026-12-06 and awaiting review; `0.4.1` approved 2026-11-05; `0.4.0` approved 2026-10-31; `0.3.1` (2026-09-08) and `0.3.0` (2026-09-07) are marked rejected |
 | Homepage | `https://github.com/shukiv/ntfy.gnome` — publicly accessible |
 | License | GPL-3.0-only; selected by the owner |
-| Archive | `dist/ntfy@shukiv.github.io.shell-extension.zip` — 0.5.0 candidate SHA-256 `d78e674a59ec45bf01dd812938aa8a01c391dfee29a07af17c46dd3df4300858` (43,310 bytes); 0.4.1 upload SHA-256 `09e2a3a5d1bf44508ddca834b4a80420d3346978af233953463ade9ed66dd89f`; the 0.4.0 upload had `7564eb981f33e0f17e6e4a1594abf244d02c483d929e5cfbe827efcb6126e1b1`; the 0.3.1 upload had `1349c4f7f12133b668fa69697bbdacfeec231f326ec2422d0067bd0c538b9f4e` |
+| Archive | `dist/ntfy@shukiv.github.io.shell-extension.zip` — 0.5.0 upload SHA-256 `d78e674a59ec45bf01dd812938aa8a01c391dfee29a07af17c46dd3df4300858` (43,310 bytes); 0.4.1 upload SHA-256 `09e2a3a5d1bf44508ddca834b4a80420d3346978af233953463ade9ed66dd89f`; the 0.4.0 upload had `7564eb981f33e0f17e6e4a1594abf244d02c483d929e5cfbe827efcb6126e1b1`; the 0.3.1 upload had `1349c4f7f12133b668fa69697bbdacfeec231f326ec2422d0067bd0c538b9f4e` |
 | Shell targets | 46–51 declared in the 0.4.1 submission (0.4.0 declared 46–50); desktop validation remains pending |
 | Reported test desktop | GNOME Shell 48.7, reported by the owner on 2026-09-08; matches the `48` entry. GNOME Shell 51.1 on Wayland (Fedora 45), reported by a user in [issue #1](https://github.com/shukiv/ntfy.gnome/issues/1) on 2026-11-05; matches the `51` entry |
 

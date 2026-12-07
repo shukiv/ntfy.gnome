@@ -15,7 +15,8 @@ and a message-count badge. Download the
 or build from source below.
 
 Version **0.4.1** is [approved on GNOME Extensions](https://extensions.gnome.org/extension/10898/ntfy-for-gnome/)
-as of 2026-11-05 and installs from that page. The
+as of 2026-11-05 and installs from that page; 0.5.0 was uploaded on
+2026-12-06 and is awaiting review. The
 extension targets **GNOME 46–51**. Only GNOME Shell 48 on X11 has been exercised
 on the maintainer's desktop, and a user reported GNOME Shell 51.1 on Wayland
 working in [issue #1](https://github.com/shukiv/ntfy.gnome/issues/1); the rest of the compatibility matrix remains
